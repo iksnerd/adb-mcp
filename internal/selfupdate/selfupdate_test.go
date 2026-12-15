@@ -5,8 +5,12 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -89,5 +93,36 @@ func TestExtractBinaryZip(t *testing.T) {
 	got, err := extractBinary(buf.Bytes(), "adb-mcp_v1_windows_amd64.zip")
 	if err != nil || !bytes.Equal(got, payload) {
 		t.Fatalf("extractBinary zip = %q, %v", got, err)
+	}
+}
+
+func TestReportCheck(t *testing.T) {
+	cases := []struct {
+		tag, current, want string
+		upToDate           bool
+	}{
+		{"v0.25.1", "0.25.0", "current 0.25.0, latest v0.25.1: behind (run adb-mcp update)\n", false},
+		{"v0.25.0", "0.25.0", "current 0.25.0, latest v0.25.0: up to date\n", true},
+		{"v0.24.0", "0.25.0", "current 0.25.0, latest v0.24.0: up to date\n", true},
+	}
+	for _, c := range cases {
+		var out strings.Builder
+		if got := reportCheck(&out, c.tag, c.current); got != c.upToDate || out.String() != c.want {
+			t.Errorf("reportCheck(%q, %q) = %v, %q; want %v, %q", c.tag, c.current, got, out.String(), c.upToDate, c.want)
+		}
+	}
+}
+
+type stubTransport func(*http.Request) (*http.Response, error)
+
+func (f stubTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestLatestTag(t *testing.T) {
+	client := &http.Client{Transport: stubTransport(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"tag_name":"v1.2.3"}`))}, nil
+	})}
+	tag, err := latestTag(context.Background(), client)
+	if err != nil || tag != "v1.2.3" {
+		t.Fatalf("latestTag = %q, %v; want v1.2.3", tag, err)
 	}
 }

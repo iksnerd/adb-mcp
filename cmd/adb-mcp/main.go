@@ -42,6 +42,27 @@ func main() {
 		case "update":
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
+			updateFlags := flag.NewFlagSet("update", flag.ContinueOnError)
+			check := updateFlags.Bool("check", false, "report whether a newer release exists, without installing it")
+			if err := updateFlags.Parse(os.Args[2:]); err != nil {
+				os.Exit(2)
+			}
+			if updateFlags.NArg() > 0 {
+				log.Fatalf("usage: adb-mcp update [--check]")
+			}
+			if *check {
+				upToDate, err := selfupdate.Check(ctx, version, os.Stdout)
+				if err != nil {
+					// Exit 2, not log.Fatalf's 1: 1 means "behind", so a script
+					// can tell a failed check from an out-of-date binary.
+					log.Printf("update check failed: %v", err)
+					os.Exit(2)
+				}
+				if !upToDate {
+					os.Exit(1)
+				}
+				return
+			}
 			if err := selfupdate.Run(ctx, version, os.Stdout); err != nil {
 				log.Fatalf("update failed: %v", err)
 			}

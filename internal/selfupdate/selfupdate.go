@@ -94,6 +94,34 @@ func Run(ctx context.Context, currentVersion string, out io.Writer) error {
 	return nil
 }
 
+// Check reports, without installing anything, whether currentVersion is the
+// latest release. It returns false (behind) when a newer release exists.
+func Check(ctx context.Context, currentVersion string, out io.Writer) (upToDate bool, err error) {
+	tag, err := LatestTag(ctx)
+	if err != nil {
+		return false, err
+	}
+	return reportCheck(out, tag, currentVersion), nil
+}
+
+func reportCheck(out io.Writer, tag, currentVersion string) (upToDate bool) {
+	if isUpgrade(tag, currentVersion) {
+		fmt.Fprintf(out, "current %s, latest %s: behind (run adb-mcp update)\n", currentVersion, tag)
+		return false
+	}
+	fmt.Fprintf(out, "current %s, latest %s: up to date\n", currentVersion, tag)
+	return true
+}
+
+// LatestTag returns the tag of the latest GitHub release. The request is
+// bounded by a short timeout so callers on a request path (doctor) cannot hang.
+func LatestTag(ctx context.Context) (string, error) {
+	return latestTag(ctx, &http.Client{Timeout: 10 * time.Second})
+}
+
+// IsUpgrade reports whether release tag is strictly newer than current.
+func IsUpgrade(tag, current string) bool { return isUpgrade(tag, current) }
+
 // pluginManaged reports whether exe is the copy the plugin launcher
 // (plugin/adb-mcp/launcher/launch.js) caches under the plugin's data directory:
 // <data>/adb-mcp/<version>/<os>-<arch>/adb-mcp[.exe]. The launcher hashes that

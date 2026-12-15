@@ -2,10 +2,12 @@ package tools
 
 import (
 	"context"
+	"time"
 
 	"github.com/iksnerd/adb-mcp/internal/adb"
 	"github.com/iksnerd/adb-mcp/internal/concurrent"
 	"github.com/iksnerd/adb-mcp/internal/gradle"
+	"github.com/iksnerd/adb-mcp/internal/selfupdate"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -110,17 +112,36 @@ func setStatusBar(ctx context.Context, in statusBarArgs) (*mcp.CallToolResult, e
 // to be missing is "is this install current?", and this answers it in-band.
 var ServerVersion = "unknown"
 
+// fetchLatestTag is a variable so tests can run doctor without the network.
+var fetchLatestTag = selfupdate.LatestTag
+
+// latestNote describes the newest release for doctor. It fails soft: offline or
+// slow, doctor falls back to the releases URL rather than erroring or hanging.
+func latestNote(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	tag, err := fetchLatestTag(ctx)
+	if err != nil {
+		return "latest: https://github.com/iksnerd/adb-mcp/releases — update with `adb-mcp update`; a restarted MCP client picks up the new binary"
+	}
+	if selfupdate.IsUpgrade(tag, ServerVersion) {
+		return "latest: " + tag + " (behind: update with `adb-mcp update`; a restarted MCP client picks up the new binary)"
+	}
+	return "latest: " + tag + " (up to date)"
+}
+
 func doctor(ctx context.Context, _ doctorArgs) (*mcp.CallToolResult, error) {
 	// The device checks and the host build-toolchain checks come from two
 	// different layers and are independent, so run them concurrently and
 	// compose here — internal/adb has no business probing for a JDK.
-	var device, toolchain string
+	var device, toolchain, latest string
 	concurrent.RunAll(
 		func() { device = adb.Doctor(ctx) },
 		func() { toolchain = gradle.ToolchainReport(ctx) },
+		func() { latest = latestNote(ctx) },
 	)
 	// doctor and list_devices are the near-universal session openers, which makes
 	// them the cheapest place to catch an agent BEFORE the expensive RN/Expo
 	// mistakes are available to make. One line, at step one.
-	return text("adb-mcp server version: %s (latest: https://github.com/iksnerd/adb-mcp/releases — update with `adb-mcp update`; a restarted MCP client picks up the new binary)\n\n%s\n%s\n\nDriving a React Native/Expo dev build? Follow the rn-expo guide first (a skill, or the android://guide/rn-expo resource) — adb_reverse BEFORE launching, app_state before believing anything on screen.", ServerVersion, device, toolchain), nil
+	return text("adb-mcp server version: %s (%s)\n\n%s\n%s\n\nDriving a React Native/Expo dev build? Follow the rn-expo guide first (a skill, or the android://guide/rn-expo resource) — adb_reverse BEFORE launching, app_state before believing anything on screen.", ServerVersion, latest, device, toolchain), nil
 }
