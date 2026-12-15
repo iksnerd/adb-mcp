@@ -119,7 +119,7 @@ func describeUI(ctx context.Context, in describeUIArgs) (*mcp.CallToolResult, er
 	}
 	var body string
 	if boolOr(in.Compact, false) {
-		body = compactUI(shown)
+		body = compactUI(dropBareRows(shown))
 	} else {
 		b, err := json.MarshalIndent(shown, "", "  ")
 		if err != nil {
@@ -130,6 +130,20 @@ func describeUI(ctx context.Context, in describeUIArgs) (*mcp.CallToolResult, er
 	return &mcp.CallToolResult{Content: []mcp.Content{
 		&mcp.TextContent{Text: header + "\n" + body},
 	}}, nil
+}
+
+// dropBareRows removes elements that give a compact line nothing to act on:
+// no text, content-desc or resource id, and not clickable or focused (the only
+// interaction flags Element carries). Such rows are wrapper rectangles that
+// filter=all keeps; anything a tap tool can target survives.
+func dropBareRows(elems []uiauto.Element) []uiauto.Element {
+	kept := make([]uiauto.Element, 0, len(elems))
+	for _, e := range elems {
+		if e.Text != "" || e.Desc != "" || e.ResourceID != "" || e.Clickable || e.Focused {
+			kept = append(kept, e)
+		}
+	}
+	return kept
 }
 
 // compactUI renders elements one per line — the same aiming information as the
