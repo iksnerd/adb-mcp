@@ -1,11 +1,11 @@
 {
-  "version": "0.25.0",
+  "version": "0.25.1",
   "assets": {
-    "linux-amd64": "12178b4b089cef350a44e134e69be9721d4fe73a568f1024daf8d3ded944a99a",
-    "linux-arm64": "f9b929616804beee539928cfe01f9462869ce9242c290c191ecae8a5d5e69f9b",
-    "darwin-amd64": "0b69010a452eb50fa3b2dedb94e55b64c8d88aa6bf6734b80218a0135fe9b7f2",
-    "darwin-arm64": "f091b39de18dc92e0c30ddf2db11fef532d4571a4bbfe5dea5c2e319250f06e2",
-    "windows-amd64": "fe598c01fb3a539f4f6d6f9983c911ead0bc1a07b386f6e3524e9d52cc79dc8c",
-    "windows-arm64": "c9bb0e1550d7a2e8d64eeba2d390b2c1960d479159d1f4f093a72e68f6a39e53"
+    "linux-amd64": "44fb6a6e4433c026bec73482afd15e91fbaf3f08d021ced2813812703060e1c4",
+    "linux-arm64": "d82d00e2fa65e434393f56cec0cebc8b3581a69ef9a9fba540b842f627610513",
+    "darwin-amd64": "f3e5af3bbce36e2808a4d2b1c6fbc4fcd68ba9195c5eff4948806b95ca2bd059",
+    "darwin-arm64": "b092c82c31f789813f5849c807f9ccbc0fdd6a4035582860cc1392bf74f146d3",
+    "windows-amd64": "bc383701fe7eb93afbac1a18fe3cfcebc706abe03d0ac67d80abadedc5ebecd4",
+    "windows-arm64": "7a2ba66034231c008be37b304d7e87741b5699b42297fb69fff319b23cd76cd3"
   }
 }
