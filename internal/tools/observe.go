@@ -119,7 +119,11 @@ func describeUI(ctx context.Context, in describeUIArgs) (*mcp.CallToolResult, er
 	}
 	var body string
 	if boolOr(in.Compact, false) {
-		body = compactUI(dropBareRows(shown))
+		kept := dropBareRows(shown)
+		body = compactUI(kept)
+		if n := len(shown) - len(kept); n > 0 {
+			header += fmt.Sprintf("\n(compact dropped %d bare row(s): no text, desc or id, not clickable or focused; compact=false lists them)", n)
+		}
 	} else {
 		b, err := json.MarshalIndent(shown, "", "  ")
 		if err != nil {

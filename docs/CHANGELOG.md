@@ -4,6 +4,23 @@ Shipped work, newest first. Roadmap and open ideas live in
 [BACKLOG.md](BACKLOG.md); the code layout is described in
 [../ARCHITECTURE.md](../ARCHITECTURE.md).
 
+## Unreleased — Papercuts from a dev-client session
+
+Five reports from an agent driving an Expo dev client on an AVD (0.24.4).
+
+- **`adb-mcp update --check`** no longer installs. It prints current and latest
+  and exits 0 (up to date), 1 (behind) or 2 (check failed or bad flag).
+- **`doctor`** shows the latest release tag and whether you are behind; offline
+  it falls back to the releases URL.
+- **`launch_app`** returns one line (no launcher activity; try
+  `launch_dev_client`) instead of monkey's argument dump.
+- **`app_state`** reports `foreground_package` and notes when another package is
+  in front, also when the queried app is not running. **`launch_dev_client`**
+  warns when the package in front is not the one you named (two installs
+  sharing a URL scheme).
+- **`describe_ui` `compact`** drops rows with no text, desc or id that are not
+  clickable or focused, and says how many it dropped.
+
 ## v0.25.0 — The server puts back what it changes and cancels what it starts
 
 One new tool (`cancel_build`, 81 in all) and a hardening pass. The pass came from

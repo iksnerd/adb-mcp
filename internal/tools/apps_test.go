@@ -32,3 +32,19 @@ func TestLaunchDevClientHintUsesActualPort(t *testing.T) {
 		t.Errorf("metroUnreachableHint(19000) = %q", got)
 	}
 }
+
+// Two installs can share a URL scheme: the deep link then opens the older one.
+// launch_dev_client must say who is in front instead of reporting success.
+func TestLaunchDevClientWarnsWhenAnotherPackageIsInFront(t *testing.T) {
+	fakeAdb(t, `case "$*" in *activity*) echo '  topResumedActivity=ActivityRecord{1a2b u0 com.old.app/.MainActivity t5}';; esac`)
+	res, err := launchDevClient(context.Background(), launchDevClientArgs{Scheme: "myapp", Package: "com.new.app.dev"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := res.Content[0].(*mcp.TextContent).Text
+	for _, want := range []string{"WARNING", "com.old.app", "com.new.app.dev"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q lacks %q", got, want)
+		}
+	}
+}

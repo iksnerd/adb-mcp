@@ -268,7 +268,8 @@ func launchDevClient(ctx context.Context, in launchDevClientArgs) (*mcp.CallTool
 	// still returning success from `am start`; detect that success-shaped failure.
 	// SettledResumedActivity (not a single immediate read) gives the activity
 	// transition time to land instead of racing it.
-	if top, err := c.SettledResumedActivity(ctx); err == nil && strings.Contains(top, "DevLauncherErrorActivity") {
+	top, topErr := c.SettledResumedActivity(ctx)
+	if topErr == nil && strings.Contains(top, "DevLauncherErrorActivity") {
 		detail := ""
 		if snap, uiErr := c.DescribeUI(ctx, uiauto.FilterAll); uiErr == nil {
 			var lines []string
@@ -285,6 +286,11 @@ func launchDevClient(ctx context.Context, in launchDevClientArgs) (*mcp.CallTool
 			detail = "on-screen error text unavailable"
 		}
 		return nil, devClientLaunchError(ctx, c, in.Package, fmt.Errorf("dev client opened DevLauncherErrorActivity (%s): %s; %s", top, detail, metroUnreachableHint(port)))
+	}
+	if in.Package != "" && topErr == nil {
+		if front, _, _ := strings.Cut(top, "/"); front != "" && front != in.Package {
+			return text("WARNING: opened %s, but the foreground package is %s, not %s — another install probably claims the same URL scheme %q (check app_state foreground_package, then uninstall or force-stop the other one).", deepLink, front, in.Package, in.Scheme), nil
+		}
 	}
 	return text("Opened dev client at %s on %s. If it landed on the Dev Launcher list instead, the scheme is wrong or the build isn't an expo-dev-client — check app.json \"scheme\" and confirm Metro is reachable (adb_reverse {device_port: %d}).", deepLink, c.Serial, port), nil
 }

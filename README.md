@@ -115,7 +115,8 @@ Once installed, stay current with the built-in updater. It fetches the latest
 release, verifies its checksum, and swaps the binary in place:
 
 ```bash
-adb-mcp update
+adb-mcp update            # install the latest release
+adb-mcp update --check    # compare only: exit 0 up to date, 1 behind, 2 check failed
 ```
 
 The registration below launches the server by the bare name `adb-mcp`, so it
