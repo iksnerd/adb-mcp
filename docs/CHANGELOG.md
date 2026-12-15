@@ -4,7 +4,7 @@ Shipped work, newest first. Roadmap and open ideas live in
 [BACKLOG.md](BACKLOG.md); the code layout is described in
 [../ARCHITECTURE.md](../ARCHITECTURE.md).
 
-## Unreleased — Papercuts from a dev-client session
+## v0.25.1 — Papercuts from a dev-client session
 
 Five reports from an agent driving an Expo dev client on an AVD (0.24.4).
 
