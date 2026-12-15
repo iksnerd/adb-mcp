@@ -83,15 +83,21 @@ func (c *Client) RegisteredURLSchemes(ctx context.Context, pkg string) ([]string
 }
 
 // LaunchApp starts an app's launcher activity via monkey and returns the
-// resolved component on success. monkey exits non-zero and prints "No
-// activities found to run, monkey aborted" when the package isn't installed or
-// has no LAUNCHER activity; that raw arg-dump is unreadable, so surface a clear
-// error instead. component may be "" if monkey didn't echo it.
+// resolved component on success. monkey exits non-zero when the package isn't
+// installed or has no LAUNCHER activity. Depending on the device it says so on
+// stdout or stderr, or says nothing and leaves only its ":Monkey:" arg-dump,
+// which c.run would otherwise embed in the error; that dump is unreadable, so
+// surface one clear error instead. component may be "" if monkey didn't echo it.
 func (c *Client) LaunchApp(ctx context.Context, pkg string) (component string, err error) {
 	out, runErr := c.adb(ctx, "shell", "monkey", "-p", escapeInputText(pkg), "-v",
 		"-c", "android.intent.category.LAUNCHER", "1")
-	if strings.Contains(out, "No activities found to run") || strings.Contains(out, "monkey aborted") {
-		return "", fmt.Errorf("cannot launch %s: no launchable activity (is the package installed, and does it have a LAUNCHER activity? check list_packages / get_app_details)", pkg)
+	failure := out
+	if runErr != nil {
+		failure += "\n" + runErr.Error()
+	}
+	if strings.Contains(failure, "No activities found to run") || strings.Contains(failure, "monkey aborted") ||
+		(runErr != nil && strings.Contains(failure, ":Monkey:")) {
+		return "", fmt.Errorf("no launcher activity for %s; if it is a dev client try launch_dev_client with the app scheme", pkg)
 	}
 	if runErr != nil {
 		return "", runErr
@@ -211,6 +217,7 @@ type AppState struct {
 	Running        bool         `json:"running"`
 	Foreground     bool         `json:"foreground"`
 	TopActivity    string       `json:"top_activity,omitempty"`
+	ForegroundPkg  string       `json:"foreground_package,omitempty"`
 	PIDs           []int        `json:"pids,omitempty"`
 	ProcessUptime  string       `json:"process_uptime,omitempty"` // wall-clock of the main process (ps ETIME)
 	FirstInstall   string       `json:"first_install_time,omitempty"`
@@ -225,6 +232,18 @@ type AppState struct {
 	StaleVerdict   string       `json:"stale_verdict,omitempty"` // stale | current | undetermined (only when source_path was given)
 	StaleReason    string       `json:"stale_reason,omitempty"`
 	Notes          []string     `json:"notes,omitempty"`
+}
+
+// setForeground records the top activity and the package that owns it. A
+// foreground package other than the queried one is called out in Notes: two
+// builds can share a URL scheme, so a deep link may open the older package.
+func (s *AppState) setForeground(activity string) {
+	s.TopActivity = activity
+	s.Foreground = strings.HasPrefix(activity, s.Package+"/")
+	s.ForegroundPkg, _, _ = strings.Cut(activity, "/")
+	if s.ForegroundPkg != "" && s.ForegroundPkg != s.Package {
+		s.Notes = append(s.Notes, fmt.Sprintf("foreground is %s, not %s", s.ForegroundPkg, s.Package))
+	}
 }
 
 // setStaleness records the staleness verdict on s. It is always called when the
@@ -347,6 +366,9 @@ func (c *Client) GetAppStateWithSource(ctx context.Context, pkg, sourcePath stri
 	if !s.Running {
 		s.Notes = append(s.Notes, "not running — launch_app first; bundle source can't be determined for a stopped app")
 		s.BundleSource = "n/a"
+		if activity, err := c.ResumedActivity(ctx); err == nil {
+			s.setForeground(activity)
+		}
 		if sourcePath != "" {
 			s.setStaleness("undetermined", "the app is not running, so there is no bundle to compare against — launch_app, then call app_state again")
 		}
@@ -368,8 +390,7 @@ func (c *Client) GetAppStateWithSource(ctx context.Context, pkg, sourcePath stri
 	)
 
 	if activityErr == nil {
-		s.TopActivity = activity
-		s.Foreground = strings.HasPrefix(activity, pkg+"/")
+		s.setForeground(activity)
 	} else {
 		s.Notes = append(s.Notes, fmt.Sprintf("foreground activity unavailable: %v", activityErr))
 	}

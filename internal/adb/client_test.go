@@ -394,8 +394,33 @@ func TestLaunchApp(t *testing.T) {
 		t.Errorf("component = %q, want com.example/.MainActivity", component)
 	}
 
-	noAct, _ := newFake("** No activities found to run, monkey aborted.")
-	if _, err := noAct.LaunchApp(ctx, "com.example"); err == nil || !strings.Contains(err.Error(), "no launchable activity") {
-		t.Errorf("expected a no-launchable-activity error, got %v", err)
+	dump := ":Monkey: seed=1 count=1\n:AllowPackage: com.example\n:IncludeCategory: android.intent.category.LAUNCHER"
+	failures := map[string]struct {
+		out string
+		err error
+	}{
+		"abort on stdout":         {out: "** No activities found to run, monkey aborted."},
+		"abort with exit status":  {out: "** No activities found to run, monkey aborted.", err: errors.New("exit status 252")},
+		"abort only in the error": {out: dump, err: errors.New("adb shell monkey: ** No activities found to run, monkey aborted.")},
+		"dump embedded in error":  {out: dump, err: errors.New("adb shell monkey: " + dump)},
+		"dump with bare failure":  {out: dump, err: errors.New("exit status 252")},
+		"aborted without prefix":  {out: dump + "\n** monkey aborted due to error."},
+	}
+	for name, tc := range failures {
+		t.Run(name, func(t *testing.T) {
+			c := &Client{Serial: "e", run: func(context.Context, ...string) ([]byte, error) { return []byte(tc.out), tc.err }}
+			_, err := c.LaunchApp(ctx, "com.example")
+			want := "no launcher activity for com.example; if it is a dev client try launch_dev_client with the app scheme"
+			if err == nil || err.Error() != want {
+				t.Errorf("err = %v, want %q", err, want)
+			}
+		})
+	}
+
+	offline := &Client{Serial: "e", run: func(context.Context, ...string) ([]byte, error) {
+		return nil, errors.New("device offline")
+	}}
+	if _, err := offline.LaunchApp(ctx, "com.example"); err == nil || !strings.Contains(err.Error(), "device offline") {
+		t.Errorf("a transport failure must keep its own error, got %v", err)
 	}
 }

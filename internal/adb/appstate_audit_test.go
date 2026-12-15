@@ -163,3 +163,49 @@ func TestRegisteredURLSchemesForms(t *testing.T) {
 		t.Errorf("schemes = %v, want %v", got, want)
 	}
 }
+
+func TestGetAppStateNamesTheForegroundPackage(t *testing.T) {
+	other := "topResumedActivity=ActivityRecord{a u0 com.other.dev/.Main t1}"
+	cases := []struct {
+		name     string
+		pidof    string
+		wantNote bool
+	}{
+		{"not running, other app in front", "", true},
+		{"running in the background, other app in front", "111", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &Client{Serial: "e", run: stateRunner(map[string]probeReply{
+				"dumpsys package":  {out: installedDump()},
+				"pidof":            {out: tc.pidof},
+				"dumpsys activity": {out: other},
+			})}
+			s, err := c.GetAppState(context.Background(), auditPkg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s.ForegroundPkg != "com.other.dev" || s.Foreground {
+				t.Errorf("ForegroundPkg=%q Foreground=%v, want com.other.dev and false", s.ForegroundPkg, s.Foreground)
+			}
+			if want := "foreground is com.other.dev, not " + auditPkg; !strings.Contains(notesJoined(s), want) {
+				t.Errorf("notes = %q, want %q", notesJoined(s), want)
+			}
+		})
+	}
+}
+
+func TestGetAppStateForegroundSelfAddsNoNote(t *testing.T) {
+	c := &Client{Serial: "e", run: stateRunner(map[string]probeReply{
+		"dumpsys package":  {out: installedDump()},
+		"pidof":            {out: "111"},
+		"dumpsys activity": {out: "topResumedActivity=ActivityRecord{a u0 " + auditPkg + "/.Main t1}"},
+	})}
+	s, err := c.GetAppState(context.Background(), auditPkg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.ForegroundPkg != auditPkg || !s.Foreground || strings.Contains(notesJoined(s), "foreground is") {
+		t.Errorf("ForegroundPkg=%q Foreground=%v notes=%q", s.ForegroundPkg, s.Foreground, notesJoined(s))
+	}
+}
